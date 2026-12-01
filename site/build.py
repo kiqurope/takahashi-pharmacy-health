@@ -449,4 +449,5 @@ if __name__=='__main__':
     sitemap+=''.join('  <url><loc>'+E(SITE_URL+path)+'</loc></url>\n' for path in urls)
     sitemap+='</urlset>\n'
     save(OUT/'sitemap.xml',sitemap)
+    save(OUT/'robots.txt','User-agent: *\nAllow: /\nSitemap: '+SITE_URL+'sitemap.xml\n')
     print(f'Success: {SITE_DATE} JST; health={len(articles)}, recipes={len(recipes)}, products={len(products)}; output={OUT}')
