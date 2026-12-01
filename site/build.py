@@ -12,6 +12,7 @@ OUT=ROOT/'docs'
 JST=datetime.now(ZoneInfo('Asia/Tokyo')).date()
 SITE_DATE=date.fromisoformat(os.getenv('SITE_DATE',JST.isoformat()))
 E=lambda x:html.escape(str(x),quote=True)
+SITE_URL='https://kiqurope.github.io/takahashi-pharmacy-health/'
 
 def read(name):
     data=json.loads((CONTENT/name).read_text(encoding='utf-8'))
@@ -27,7 +28,15 @@ products=read('products.json')
 notices=read('notices.json')
 
 
-def layout(title,section,body,desc='',root='../'):
+def layout(title,section,body,desc='',root='../',page_path=None):
+    # Absolute canonical URLs help search engines consolidate duplicate entry points.
+    if page_path is None:
+        page_path={'home':'','health':'health/','recipes':'recipes/','products':'products/'}.get(section,'')
+    canonical=SITE_URL+page_path
+    structured=''
+    if section=='home':
+        business={'@context':'https://schema.org','@type':'Pharmacy','name':'タカハシ薬局','url':SITE_URL,'telephone':'+81-44-266-3994','address':{'@type':'PostalAddress','streetAddress':'大師駅前1-6-7','addressLocality':'川崎市川崎区','addressRegion':'神奈川県','postalCode':'210-0802','addressCountry':'JP'}}
+        structured='<script type="application/ld+json">'+json.dumps(business,ensure_ascii=False)+'</script>'
     nav=[('ホーム',root+'index.html','home'),('健康情報',root+'health/','health'),('薬膳レシピ',root+'recipes/','recipes'),('おすすめ商品',root+'products/','products')]
     tags=''.join(f'<a href="{E(h)}" {"aria-current=page" if k==section else ""}>{E(t)}</a>' for t,h,k in nav)
     mobile=''.join(f'<a href="{E(h)}"><span>{emoji}</span>{E(t)}</a>' for (t,h,k),emoji in zip(nav,['🏠','❤️','🥣','🌿']))
@@ -42,7 +51,7 @@ def layout(title,section,body,desc='',root='../'):
         header=f'<header><div class="wrap head"><a class="brand" href="{E(root)}index.html"><em>✚</em> タカハシ薬局</a><nav aria-label="メインメニュー">{tags}</nav></div></header>'
         ribbon='タカハシ薬局のおすすめ商品をスマホでいつでも' if section=='products' else 'タカハシ薬局の健康情報をスマホでいつでも'
         footer='<footer class="footer"><div class="wrap">タカハシ薬局｜健康情報・薬膳レシピ・おすすめ商品<br>このサイトは一般的な健康情報の提供を目的としています。診断・治療に代わるものではありません。</div></footer>'
-    return f'''<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="{'#175c96' if section=='products' else ('#b83b45' if section=='health' else '#1b4d37')}"><meta name="description" content="{E(desc or title)}"><title>{E(title)} | タカハシ薬局</title><link rel="stylesheet" href="{E(root)}assets/style.css"></head>
+    return f'''<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="{'#175c96' if section=='products' else ('#b83b45' if section=='health' else '#1b4d37')}"><meta name="description" content="{E(desc or title)}"><link rel="canonical" href="{E(canonical)}">{structured}<title>{E(title)} | タカハシ薬局</title><link rel="stylesheet" href="{E(root)}assets/style.css"></head>
 <body class="{'site-products' if section=='products' else ('site-health' if section=='health' else ('hp-home' if section=='home' else ''))}"><div class="ribbon">{ribbon}</div>{header}
 {body}
 {footer}<div class="mobilebar" aria-label="スマホメニュー">{mobile}</div>
@@ -58,7 +67,7 @@ def health_detail(a):
     food=''.join(f'<span class="food">{E(x.get("emoji","🍴"))} {E(x["name"])} · {E(x.get("note",""))}</span>' for x in a['seasonal'])
     sources=''.join(f'<li><a href="{E(x["url"])}" target="_blank" rel="noopener noreferrer">{E(x["label"])}</a></li>' for x in a['sources'] if x.get('url','').startswith('https://'))
     body=hero('❤️ 健康だより · '+a['issue'], a['title'], a.get('subtitle',''))+f'''<main class="wrap article"><section class="card"><span class="issue">{E(a['issue'])}</span><p>{E(a['intro'])}</p><h2 class="article-sub">毎日の健康習慣</h2><div class="cols3">{habits}</div><h2 class="article-sub">意識して摂りたい栄養素</h2><div class="cols3">{nutrients}</div><h2 class="article-sub">身近な旬の食材</h2><div class="foods">{food}</div><div class="info" style="margin-top:24px"><strong>今月のまとめ</strong><p>{E(a['conclusion'])}</p></div><h2 class="article-sub">参考資料</h2><ul class="source-list">{sources}</ul><p class="muted small">※健康に関する一般的な情報です。症状については医療機関等にご相談ください。</p><div class="cta"><a class="btn" href="./">← 健康情報一覧へ</a><button class="btn light" onclick="window.print()">記事を印刷する</button></div></section></main>'''
-    return layout(a['title'],'health',body,a['intro'],root='../')
+    return layout(a['title'],'health',body,a['intro'],root='../',page_path=f'health/{a["id"]}.html')
 
 def recipe_detail(r):
     ingredients=''.join(f'<li><label><input type="checkbox" aria-label="{E(n)}をチェック"><span>{E(n)}</span></label><strong>{E(v)}</strong></li>' for n,v in r['ingredients'])
@@ -70,7 +79,7 @@ def recipe_detail(r):
         download='<button class="btn" onclick="window.print()">🖨️ 印刷・PDFで保存</button>'
     safety=f'<div class="info orange safety" role="note" style="margin-top:16px"><h3>食品衛生上のご注意</h3><p>{E(r["safety_note"])}</p></div>' if r.get('safety_note') else ''
     body=hero('🥣 薬膳レシピ · '+r['issue'],r['title'],r['description'])+f'''<main class="wrap"><section class="card"><span class="issue">{E(r['issue'])}｜{E(r['season'])}</span><div class="recipe-layout" style="margin-top:18px"><div>{photo}<div class="cta">{download}</div></div><div><h2>材料（{E(r['servings'])}）</h2><p class="muted small">材料をタップするとお買い物チェックができます。</p><ul class="ingredients">{ingredients}</ul></div></div><h2 class="article-sub">作り方</h2><ol class="steps">{steps}</ol>{safety}<div class="info orange" style="margin-top:12px"><h3>おいしく作るワンポイント</h3><p>{E(r['tip'])}</p></div><div class="info" style="margin-top:12px"><h3>食材の豆知識</h3><p>{E(r['food_note'])}</p></div><p class="muted small" style="margin-top:15px">参考：{E(r['source_note'])}</p><div class="cta"><a class="btn" href="./">← レシピ一覧へ</a></div></section></main>'''
-    return layout(r['title'],'recipes',body,r['description'],root='../')
+    return layout(r['title'],'recipes',body,r['description'],root='../',page_path=f'recipes/{r["id"]}.html')
 
 def listing(kind,data):
     is_h=kind=='health'
@@ -220,7 +229,7 @@ def product_detail(p):
         <section class="p-related" aria-labelledby="p-related-title"><div class="p-section-heading"><div><p class="p-section-kicker">OTHER ISSUES</p><h2 id="p-related-title">ほかの月のおすすめ</h2></div></div><div class="p-related-grid">{recommendations}</div><a class="p-backlink" href="./#archive">← すべてのバックナンバーを見る</a></section>
       </article>
     </main>'''
-    return layout(p['title']+'｜'+p['issue'],'products',body,p.get('description',''),root='../')
+    return layout(p['title']+'｜'+p['issue'],'products',body,p.get('description',''),root='../',page_path=f'products/{p["id"]}.html')
 
 
 def notice_section():
@@ -382,7 +391,7 @@ def line_guide(kind):
 
 
 def store_guide():
-    return '''<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>店舗案内 | タカハシ薬局</title><style>
+    return '''<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="description" content="川崎大師駅近くのタカハシ薬局。所在地、営業時間、電話番号、アクセス方法をご案内します。"><link rel="canonical" href="https://kiqurope.github.io/takahashi-pharmacy-health/store/"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>店舗案内 | タカハシ薬局</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f3f7f5;color:#20352e;font:16px/1.8 system-ui,sans-serif;overflow-wrap:anywhere}header{background:#226b46;color:white;padding:16px;text-align:center;font-weight:700}main{max-width:640px;margin:auto;padding:18px 16px 32px}section{background:white;border:1px solid #dbe5df;border-radius:16px;padding:20px;margin:14px 0}h1{font-size:29px;line-height:1.4;margin:8px 0;color:#226b46}h2{font-size:19px;line-height:1.5;margin:0 0 8px}p{margin:8px 0}.button{display:block;background:#226b46;color:white;text-align:center;text-decoration:none;font-weight:700;border-radius:12px;padding:16px;margin:16px 0 4px;font-size:18px}.phone{background:#175c96}a:focus-visible{outline:3px solid #c47c00;outline-offset:4px}.note{font-size:14px;color:#43534b}footer{text-align:center;font-size:13px;color:#52645a;padding:8px 16px 24px}
 </style></head><body><header>🍀 タカハシ薬局</header><main><h1>店舗案内</h1><section><h2>所在地・アクセス</h2><p>〒210-0802<br>神奈川県川崎市川崎区大師駅前1-6-7</p><p>京急大師線「川崎大師駅」近く</p><a class="button" href="https://www.google.com/maps/search/?api=1&amp;query=%E3%82%BF%E3%82%AB%E3%83%8F%E3%82%B7%E8%96%AC%E5%B1%80%20%E5%B7%9D%E5%B4%8E%E5%B8%82%E5%B7%9D%E5%B4%8E%E5%8C%BA%E5%A4%A7%E5%B8%AB%E9%A7%85%E5%89%8D1-6-7" rel="noreferrer">Googleマップで見る →</a></section><section><h2>営業時間・定休日</h2><p><strong>月〜土 9:00〜19:00</strong><br>定休日：日曜日・祝日</p><p class="note">年末年始等は臨時休業の場合があります。</p></section><section><h2>電話番号</h2><p><strong>044-266-3994</strong></p><a class="button phone" href="tel:0442663994">電話をかける</a></section><section><p>皆さまのご来局をお待ちしております。</p></section></main><footer>タカハシ薬局</footer></body></html>'''
 
@@ -431,4 +440,13 @@ if __name__=='__main__':
     save(OUT/'store'/'index.html',store_guide())
     save(OUT/'contact'/'index.html',line_guide('contact'))
     save(OUT/'prescription'/'index.html',line_guide('prescription'))
+    # Generate the sitemap from published data only; exclude noindex contact and prescription guides.
+    urls=['','health/','recipes/','products/','store/']
+    urls += [f'health/{a["id"]}.html' for a in articles]
+    urls += [f'recipes/{r["id"]}.html' for r in recipes]
+    urls += [f'products/{p["id"]}.html' for p in products]
+    sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    sitemap+=''.join('  <url><loc>'+E(SITE_URL+path)+'</loc></url>\n' for path in urls)
+    sitemap+='</urlset>\n'
+    save(OUT/'sitemap.xml',sitemap)
     print(f'Success: {SITE_DATE} JST; health={len(articles)}, recipes={len(recipes)}, products={len(products)}; output={OUT}')
