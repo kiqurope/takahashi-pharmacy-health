@@ -5,8 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # 毎月25日 午前9時30分（日本時間）に、公開日を迎えた記事データからサイトを再構築
-    - cron: '30 0 25 * *'
+    # 毎月25日 午前3時（日本時間 / UTCでは24日18時）に、公開日を迎えた記事データからサイトを再構築
+    - cron: '0 18 24 * *'
 
 permissions:
   contents: read
