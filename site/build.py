@@ -383,6 +383,35 @@ document.querySelector('a.button[href^="https://line.me/R/oaMessage/"]').addEven
         digest = base64.b64encode(hashlib.sha256(notification_js.encode("utf-8")).digest()).decode("ascii")
         notification_policy = f"; script-src 'sha256-{digest}'; connect-src https://takahashi-reception-notify.jov05651-87a.workers.dev/tap"
         notification = f"<script>{notification_js}</script>"
+    holiday_notice = ''
+    if prescription:
+        holiday = next((
+            n for n in notices
+            if n['id'] == 'new-year-holiday-2026-2027'
+            and n.get('expires_on')
+            and SITE_DATE <= date.fromisoformat(n['expires_on'])
+        ), None)
+        if holiday:
+            holiday_title = E(holiday['title'])
+            holiday_body = E(holiday['body']).replace('\n', '<br>')
+            holiday_expiry = E(holiday['expires_on'])
+            holiday_notice = (
+                f'<aside id="prescription-holiday" class="caution" aria-labelledby="prescription-holiday-title" '
+                f'data-expires="{holiday_expiry}" style="background:#fff8e8;border-radius:8px;padding:12px 14px;margin:14px 0">'
+                f'<h2 id="prescription-holiday-title">{holiday_title}</h2><p>{holiday_body}</p></aside>'
+            )
+            holiday_js = """
+(function () {
+  const notice = document.getElementById('prescription-holiday');
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
+  if (notice.dataset.expires < today) notice.hidden = true;
+})();
+"""
+            holiday_digest = base64.b64encode(hashlib.sha256(holiday_js.encode("utf-8")).digest()).decode("ascii")
+            notification_policy = notification_policy.replace('; connect-src', f" 'sha256-{holiday_digest}'; connect-src", 1)
+            notification += f'<script>{holiday_js}</script>'
     title = '処方せん送信' if prescription else 'お問い合わせ'
     label = 'LINEで処方せんを送る' if prescription else 'LINEでお問い合わせ'
     color = '#226b46' if prescription else '#175c96'
@@ -404,7 +433,7 @@ document.querySelector('a.button[href^="https://line.me/R/oaMessage/"]').addEven
     )
     return f'''<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'{notification_policy}"><title>{title} | タカハシ薬局</title><style>
 *{{box-sizing:border-box}}body{{margin:0;background:#f3f7f5;color:#20352e;font:16px/1.8 system-ui,sans-serif;overflow-wrap:anywhere}}header{{background:{color};color:white;padding:16px;text-align:center;font-weight:700}}main{{max-width:640px;margin:auto;padding:18px 16px 32px}}section{{background:white;border:1px solid #dbe5df;border-radius:16px;padding:20px;margin:14px 0}}h1{{font-size:29px;line-height:1.4;margin:8px 0;color:{color}}}h2{{font-size:19px;line-height:1.5;margin:0 0 8px}}p{{margin:8px 0}}ol{{padding-left:1.5em;margin:10px 0}}li{{padding:4px 0}}.hours{{font-weight:700}}.button{{display:block;background:#087c3e;color:white;text-align:center;text-decoration:none;font-weight:700;border-radius:12px;padding:16px;margin:18px 0 8px;font-size:18px}}a:focus-visible{{outline:3px solid #c47c00;outline-offset:4px}}.note{{font-size:14px;color:#43534b}}.caution{{border-left:5px solid #b57620}}footer{{text-align:center;font-size:13px;color:#52645a;padding:8px 16px 24px}}
-</style></head><body><header>🍀 タカハシ薬局</header><main><h1>{title}</h1><p>{intro}</p><section><h2>ご利用方法</h2><ol>{steps}</ol><a class="button" href="https://line.me/R/oaMessage/%40299qyrsf" rel="noreferrer">{label} →</a><p class="note">ボタンを押すだけでは送信されません。LINEトークで送信操作をしてください。</p></section>{phone_section}<section><h2>営業時間・返信について</h2><p class="hours">営業時間 9:00〜19:00<br>定休日：日曜日・祝日</p><p>営業時間外・定休日に届いたメッセージは翌営業日以降に対応します。</p></section><section class="caution">{notice}</section><section><h2>個人情報について</h2><p class="note">この案内ページには入力・写真アップロード機能はありません。お問合せや写真の送信は、タカハシ薬局のLINE公式アカウントのトーク画面で行ってください。</p></section></main><footer>タカハシ薬局</footer>{notification}</body></html>'''
+</style></head><body><header>🍀 タカハシ薬局</header><main><h1>{title}</h1><p>{intro}</p><section><h2>ご利用方法</h2><ol>{steps}</ol>{holiday_notice}<a class="button" href="https://line.me/R/oaMessage/%40299qyrsf" rel="noreferrer">{label} →</a><p class="note">ボタンを押すだけでは送信されません。LINEトークで送信操作をしてください。</p></section>{phone_section}<section><h2>営業時間・返信について</h2><p class="hours">営業時間 9:00〜19:00<br>定休日：日曜日・祝日</p><p>営業時間外・定休日に届いたメッセージは翌営業日以降に対応します。</p></section><section class="caution">{notice}</section><section><h2>個人情報について</h2><p class="note">この案内ページには入力・写真アップロード機能はありません。お問合せや写真の送信は、タカハシ薬局のLINE公式アカウントのトーク画面で行ってください。</p></section></main><footer>タカハシ薬局</footer>{notification}</body></html>'''
 
 
 def store_guide():
