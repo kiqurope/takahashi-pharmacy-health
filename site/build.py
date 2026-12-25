@@ -203,7 +203,7 @@ def product_detail(p):
     recommendations = ''.join(f'''<a class="p-related-card" href="{E(x['id'])}.html">
        {product_photo(x, 'tiny')}<span><small>{E(x['issue'])}</small><strong>{E(x['title'])}</strong><em>商品ページへ ↗</em></span>
        </a>''' for x in others[:3])
-    medical_note = '<strong>第3類医薬品について</strong><p>用法・用量を守り、服用前に添付文書をよくお読みください。不明な点や体調に関するご相談は薬局スタッフへお尋ねください。</p>' if is_medicine else '<strong>健康補助食品について</strong><p>普段の食事を基本とし、食品として取り入れる商品です。疾病の治療・予防を目的とするものではありません。</p>'
+    medical_note = f'<strong>{E(p.get("category", ""))}について</strong><p>用法・用量を守り、使用前に添付文書をよくお読みください。不明な点や体調に関するご相談は薬局スタッフへお尋ねください。</p>' if is_medicine else '<strong>健康補助食品について</strong><p>普段の食事を基本とし、食品として取り入れる商品です。疾病の治療・予防を目的とするものではありません。</p>'
     body = f'''<main class="wrap p-product-main" id="main-content">
       <nav aria-label="パンくずリスト" class="p-breadcrumb"><a href="../index.html">ホーム</a><span aria-hidden="true">›</span><a href="./">今月のおすすめ商品</a><span aria-hidden="true">›</span><span aria-current="page">{E(p['title'])}</span></nav>
       <article>
